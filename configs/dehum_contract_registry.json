@@ -1,0 +1,56 @@
+{
+  "active_contract_id": "dehum-v2-compat",
+  "active_version": 2,
+  "contracts": [
+    {
+      "contract_id": "dehum-v1-legacy",
+      "version": 1,
+      "schema_version": "v1",
+      "required_fields": ["rh_pct", "cable_temp_c", "ambient_temp_c", "duct_flow_m3h"],
+      "derived_fields": ["dewpoint_margin_c", "anhydrous_enthalpy_kj", "baffle_pressure_pa", "supply_airflow_m3h"],
+      "transform_dag": {
+        "rh_pct": [],
+        "cable_temp_c": [],
+        "ambient_temp_c": [],
+        "duct_flow_m3h": [],
+        "dewpoint_margin_c": ["rh_pct", "cable_temp_c"],
+        "anhydrous_enthalpy_kj": ["rh_pct", "cable_temp_c"],
+        "baffle_pressure_pa": ["cable_temp_c", "duct_flow_m3h"],
+        "supply_airflow_m3h": ["duct_flow_m3h"]
+      },
+      "ood_bounds": {
+        "dewpoint_margin_c": [-15.0, 45.0],
+        "anhydrous_enthalpy_kj": [-30.0, 210.0],
+        "baffle_pressure_pa": [94000.0, 108500.0],
+        "supply_airflow_m3h": [0.0, 8000.0]
+      },
+      "psi_bin_edges": [-10.0, 2.0, 6.0, 10.0, 14.0, 22.0, 40.0],
+      "fallback_policy": "THREE_TIER_MUX",
+      "notes": "Legacy hygrometer frame bridge without native enthalpy telemetry"
+    },
+    {
+      "contract_id": "dehum-v2-compat",
+      "version": 2,
+      "schema_version": "v2",
+      "required_fields": ["dewpoint_margin_c", "anhydrous_enthalpy_kj", "baffle_pressure_pa", "supply_airflow_m3h"],
+      "derived_fields": ["rh_pct", "cable_temp_c"],
+      "transform_dag": {
+        "dewpoint_margin_c": [],
+        "anhydrous_enthalpy_kj": [],
+        "baffle_pressure_pa": [],
+        "supply_airflow_m3h": [],
+        "cable_temp_c": ["anhydrous_enthalpy_kj", "dewpoint_margin_c"],
+        "rh_pct": ["dewpoint_margin_c", "cable_temp_c"]
+      },
+      "ood_bounds": {
+        "dewpoint_margin_c": [-12.0, 42.0],
+        "anhydrous_enthalpy_kj": [-25.0, 195.0],
+        "baffle_pressure_pa": [95000.0, 107500.0],
+        "supply_airflow_m3h": [50.0, 7500.0]
+      },
+      "psi_bin_edges": [-5.0, 3.0, 7.0, 11.0, 15.0, 20.0, 35.0],
+      "fallback_policy": "THREE_TIER_MUX",
+      "notes": "Unified v2 dewpoint margin and enthalpy frame with backward v1 compatibility"
+    }
+  ]
+}

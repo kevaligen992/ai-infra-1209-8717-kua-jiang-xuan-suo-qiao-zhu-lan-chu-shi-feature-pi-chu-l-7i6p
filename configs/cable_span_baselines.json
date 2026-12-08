@@ -1,0 +1,137 @@
+{
+  "bridge_name": "Yangtze-Main-Span-1680m",
+  "span_topology": {
+    "MC-NORTH-S01": {
+      "cable": "MC-NORTH",
+      "tower": "PYLON-N",
+      "station_m": 120.0,
+      "peers": ["MC-NORTH-S02", "MC-NORTH-M01"]
+    },
+    "MC-NORTH-S02": {
+      "cable": "MC-NORTH",
+      "tower": "PYLON-N",
+      "station_m": 280.0,
+      "peers": ["MC-NORTH-S01", "MC-NORTH-M01"]
+    },
+    "MC-NORTH-M01": {
+      "cable": "MC-NORTH",
+      "tower": "PYLON-N",
+      "station_m": 620.0,
+      "peers": ["MC-NORTH-S02", "MC-NORTH-M02"]
+    },
+    "MC-NORTH-M02": {
+      "cable": "MC-NORTH",
+      "tower": "PYLON-S",
+      "station_m": 1060.0,
+      "peers": ["MC-NORTH-M01", "MC-NORTH-S03"]
+    },
+    "MC-NORTH-S03": {
+      "cable": "MC-NORTH",
+      "tower": "PYLON-S",
+      "station_m": 1480.0,
+      "peers": ["MC-NORTH-M02", "MC-SOUTH-S02"]
+    },
+    "MC-SOUTH-S01": {
+      "cable": "MC-SOUTH",
+      "tower": "PYLON-N",
+      "station_m": 120.0,
+      "peers": ["MC-SOUTH-M01", "MC-NORTH-S01"]
+    },
+    "MC-SOUTH-M01": {
+      "cable": "MC-SOUTH",
+      "tower": "PYLON-N",
+      "station_m": 640.0,
+      "peers": ["MC-SOUTH-S01", "MC-SOUTH-M02"]
+    },
+    "MC-SOUTH-M02": {
+      "cable": "MC-SOUTH",
+      "tower": "PYLON-S",
+      "station_m": 1120.0,
+      "peers": ["MC-SOUTH-M01", "MC-SOUTH-S02"]
+    },
+    "MC-SOUTH-S02": {
+      "cable": "MC-SOUTH",
+      "tower": "PYLON-S",
+      "station_m": 1500.0,
+      "peers": ["MC-SOUTH-M02", "MC-NORTH-S03"]
+    }
+  },
+  "tower_seasonal_baselines": {
+    "PYLON-N": {
+      "SPRING_FLOOD": {
+        "rh_pct": 52.0,
+        "cable_temp_c": 19.5,
+        "ambient_temp_c": 18.0,
+        "dewpoint_margin_c": 10.2,
+        "anhydrous_enthalpy_kj": 39.4,
+        "baffle_pressure_pa": 101420.0,
+        "supply_airflow_m3h": 1480.0
+      },
+      "SUMMER_PLUM": {
+        "rh_pct": 56.5,
+        "cable_temp_c": 31.0,
+        "ambient_temp_c": 29.5,
+        "dewpoint_margin_c": 9.8,
+        "anhydrous_enthalpy_kj": 71.2,
+        "baffle_pressure_pa": 100980.0,
+        "supply_airflow_m3h": 1860.0
+      },
+      "AUTUMN_DRY": {
+        "rh_pct": 43.0,
+        "cable_temp_c": 21.0,
+        "ambient_temp_c": 19.0,
+        "dewpoint_margin_c": 12.6,
+        "anhydrous_enthalpy_kj": 38.5,
+        "baffle_pressure_pa": 101780.0,
+        "supply_airflow_m3h": 1290.0
+      },
+      "WINTER_FOG": {
+        "rh_pct": 47.0,
+        "cable_temp_c": 8.2,
+        "ambient_temp_c": 6.4,
+        "dewpoint_margin_c": 10.9,
+        "anhydrous_enthalpy_kj": 16.4,
+        "baffle_pressure_pa": 102340.0,
+        "supply_airflow_m3h": 1350.0
+      }
+    },
+    "PYLON-S": {
+      "SPRING_FLOOD": {
+        "rh_pct": 53.5,
+        "cable_temp_c": 19.8,
+        "ambient_temp_c": 18.2,
+        "dewpoint_margin_c": 9.9,
+        "anhydrous_enthalpy_kj": 40.3,
+        "baffle_pressure_pa": 101390.0,
+        "supply_airflow_m3h": 1510.0
+      },
+      "SUMMER_PLUM": {
+        "rh_pct": 58.0,
+        "cable_temp_c": 31.4,
+        "ambient_temp_c": 29.8,
+        "dewpoint_margin_c": 9.3,
+        "anhydrous_enthalpy_kj": 73.1,
+        "baffle_pressure_pa": 100950.0,
+        "supply_airflow_m3h": 1910.0
+      },
+      "AUTUMN_DRY": {
+        "rh_pct": 44.0,
+        "cable_temp_c": 21.4,
+        "ambient_temp_c": 19.3,
+        "dewpoint_margin_c": 12.2,
+        "anhydrous_enthalpy_kj": 39.2,
+        "baffle_pressure_pa": 101760.0,
+        "supply_airflow_m3h": 1310.0
+      },
+      "WINTER_FOG": {
+        "rh_pct": 48.0,
+        "cable_temp_c": 8.6,
+        "ambient_temp_c": 6.8,
+        "dewpoint_margin_c": 10.5,
+        "anhydrous_enthalpy_kj": 17.1,
+        "baffle_pressure_pa": 102310.0,
+        "supply_airflow_m3h": 1380.0
+      }
+    }
+  }
+}

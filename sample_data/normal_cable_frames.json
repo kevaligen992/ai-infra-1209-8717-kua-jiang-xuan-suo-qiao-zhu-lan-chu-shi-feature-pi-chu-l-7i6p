@@ -1,0 +1,58 @@
+{
+  "decision_cutoff_utc": "2026-07-18T08:00:00Z",
+  "season_bucket": "SUMMER_PLUM",
+  "frames": [
+    {
+      "frame_id": "FRM-N01-101",
+      "span_id": "MC-NORTH-S01",
+      "schema_version": "v1",
+      "observed_at_utc": "2026-07-18T07:55:00Z",
+      "sensor_status": "ONLINE",
+      "rh_pct": 48.2,
+      "cable_temp_c": 29.4,
+      "ambient_temp_c": 27.8,
+      "duct_flow_m3h": 1720.0,
+      "risk_logit": -1.45,
+      "corrosion_label": 0
+    },
+    {
+      "frame_id": "FRM-N02-102",
+      "span_id": "MC-NORTH-S02",
+      "schema_version": "v2",
+      "observed_at_utc": "2026-07-18T07:56:30Z",
+      "sensor_status": "ONLINE",
+      "dewpoint_margin_c": 11.4,
+      "anhydrous_enthalpy_kj": 64.2,
+      "baffle_pressure_pa": 101120.5,
+      "supply_airflow_m3h": 1810.0,
+      "risk_logit": -0.95,
+      "corrosion_label": 0
+    },
+    {
+      "frame_id": "FRM-NM1-103",
+      "span_id": "MC-NORTH-M01",
+      "schema_version": "v2",
+      "observed_at_utc": "2026-07-18T07:57:10Z",
+      "sensor_status": "ONLINE",
+      "dewpoint_margin_c": 8.9,
+      "anhydrous_enthalpy_kj": 69.8,
+      "baffle_pressure_pa": 101085.2,
+      "supply_airflow_m3h": 1920.0,
+      "risk_logit": 0.65,
+      "corrosion_label": 1
+    },
+    {
+      "frame_id": "FRM-SM1-104",
+      "span_id": "MC-SOUTH-M01",
+      "schema_version": "v1",
+      "observed_at_utc": "2026-07-18T07:58:00Z",
+      "sensor_status": "ONLINE",
+      "rh_pct": 54.0,
+      "cable_temp_c": 30.8,
+      "ambient_temp_c": 28.9,
+      "duct_flow_m3h": 1890.0,
+      "risk_logit": 0.42,
+      "corrosion_label": 1
+    }
+  ]
+}

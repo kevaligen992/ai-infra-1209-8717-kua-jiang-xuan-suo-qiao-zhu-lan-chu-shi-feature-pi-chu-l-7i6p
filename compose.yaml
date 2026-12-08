@@ -1,0 +1,24 @@
+services:
+  bridge-dehum-feats:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "21717:8000"
+    environment:
+      BRIDGE_DB_PATH: /app/data/bridge_dehum_contracts.sqlite
+      BRIDGE_CONFIG_DIR: /app/configs
+      BRIDGE_SAMPLE_DIR: /app/sample_data
+      BRIDGE_LOG_LEVEL: INFO
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python3",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2).read()"
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 5s

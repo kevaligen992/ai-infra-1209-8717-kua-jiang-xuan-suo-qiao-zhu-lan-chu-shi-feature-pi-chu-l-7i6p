@@ -1,0 +1,14 @@
+[build-system]
+requires = []
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bridge_dehum_feats"
+version = "1.2.0"
+description = "Suspension-bridge main-cable dehumidification online feature compatibility and dewpoint outage fallback engine"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

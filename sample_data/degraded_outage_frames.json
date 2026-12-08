@@ -1,0 +1,84 @@
+{
+  "decision_cutoff_utc": "2026-07-18T09:00:00Z",
+  "season_bucket": "SUMMER_PLUM",
+  "frames": [
+    {
+      "frame_id": "FRM-N01-201",
+      "span_id": "MC-NORTH-S01",
+      "schema_version": "v2",
+      "observed_at_utc": "2026-07-18T08:52:00Z",
+      "sensor_status": "ONLINE",
+      "dewpoint_margin_c": 10.6,
+      "anhydrous_enthalpy_kj": 66.0,
+      "baffle_pressure_pa": 101040.0,
+      "supply_airflow_m3h": 1840.0,
+      "risk_logit": -0.8,
+      "corrosion_label": 0
+    },
+    {
+      "frame_id": "FRM-N02-202",
+      "span_id": "MC-NORTH-S02",
+      "schema_version": "v2",
+      "observed_at_utc": "2026-07-18T08:53:00Z",
+      "sensor_status": "DISCONNECTED",
+      "dewpoint_margin_c": null,
+      "anhydrous_enthalpy_kj": null,
+      "baffle_pressure_pa": 101035.0,
+      "supply_airflow_m3h": 1830.0,
+      "risk_logit": 0.15,
+      "corrosion_label": 0
+    },
+    {
+      "frame_id": "FRM-NM1-203",
+      "span_id": "MC-NORTH-M01",
+      "schema_version": "v2",
+      "observed_at_utc": "2026-07-18T08:54:00Z",
+      "sensor_status": "ONLINE",
+      "dewpoint_margin_c": 9.2,
+      "anhydrous_enthalpy_kj": 68.5,
+      "baffle_pressure_pa": 101010.0,
+      "supply_airflow_m3h": 1900.0,
+      "risk_logit": 0.35,
+      "corrosion_label": 0
+    },
+    {
+      "frame_id": "FRM-SM1-204",
+      "span_id": "MC-SOUTH-M01",
+      "schema_version": "v1",
+      "observed_at_utc": "2026-07-18T08:55:00Z",
+      "sensor_status": "OFFLINE",
+      "rh_pct": 148.0,
+      "cable_temp_c": -99.0,
+      "ambient_temp_c": 29.0,
+      "duct_flow_m3h": 1750.0,
+      "risk_logit": 1.2,
+      "corrosion_label": 0
+    },
+    {
+      "frame_id": "FRM-SM2-205",
+      "span_id": "MC-SOUTH-M02",
+      "schema_version": "v2",
+      "observed_at_utc": "2026-07-18T08:56:00Z",
+      "sensor_status": "ONLINE",
+      "dewpoint_margin_c": -22.5,
+      "anhydrous_enthalpy_kj": 248.0,
+      "baffle_pressure_pa": 100990.0,
+      "supply_airflow_m3h": 9200.0,
+      "risk_logit": 500.0,
+      "corrosion_label": 0
+    },
+    {
+      "frame_id": "FRM-NS3-206",
+      "span_id": "MC-NORTH-S03",
+      "schema_version": "v2",
+      "observed_at_utc": "2026-07-18T08:57:00Z",
+      "sensor_status": "TIMEOUT",
+      "dewpoint_margin_c": null,
+      "anhydrous_enthalpy_kj": null,
+      "baffle_pressure_pa": 100960.0,
+      "supply_airflow_m3h": 1880.0,
+      "risk_logit": 0.25,
+      "corrosion_label": 0
+    }
+  ]
+}
