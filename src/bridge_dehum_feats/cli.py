@@ -9,6 +9,8 @@ from typing import Any
 
 from .bridge_contract_vault.contracts import ContractNotFoundError, OptimisticLockConflictError
 from .bridge_wal_db import WalStorageReadOnlyError
+from .cable_recovery_guard.service import CableRecoveryGuardService
+from .dehum_feat_audit.service import atomic_write_json
 from .feature_router import BridgeFeatureRouter, resolve_default_paths
 
 
@@ -25,6 +27,18 @@ def build_parser() -> argparse.ArgumentParser:
 
     subparsers.add_parser("demo", help="Run standard dehumidification telemetry assembly demo")
     subparsers.add_parser("degraded", help="Run sensor outage fallback and dirty-data resilience demo")
+
+    recovery_p = subparsers.add_parser(
+        "recovery-demo",
+        help="Run thunderstorm outage + power-cycle recovery consistency demo",
+    )
+    recovery_p.add_argument("--output", help="Optional path for atomic monitoring feature sheet export")
+
+    verify_p = subparsers.add_parser(
+        "sheet-verify",
+        help="Verify an exported monitoring feature sheet (hash chain, resend, misalignment)",
+    )
+    verify_p.add_argument("--input", required=True, help="Path to exported monitoring feature sheet JSON")
 
     transform_p = subparsers.add_parser("transform", help="Assemble canonical features from a JSON payload file")
     transform_p.add_argument("--input", required=True, help="Path to input JSON telemetry bundle")
@@ -78,6 +92,18 @@ def run_cli(argv: list[str] | None = None) -> tuple[int, dict[str, Any]]:
     if args.command == "degraded":
         router = _make_router(args, ephemeral_db=True)
         return 0, router.run_degraded()
+
+    if args.command == "recovery-demo":
+        router = _make_router(args, ephemeral_db=args.db_path is None)
+        result = router.run_recovery_demo()
+        if args.output:
+            exported = atomic_write_json(args.output, result["monitoring_sheet"])
+            result["sheet_export_path"] = str(exported)
+        return 0, result
+
+    if args.command == "sheet-verify":
+        verification = CableRecoveryGuardService.verify_sheet_file(args.input)
+        return (0 if verification.valid else 2), verification.to_dict()
 
     if args.command == "transform":
         router = _make_router(args, ephemeral_db=args.db_path is None)

@@ -14,6 +14,7 @@
 - `bridge_contract_vault`: 基于 SQLite WAL 模式与 `BEGIN IMMEDIATE` 乐观锁的特征契约版本库，支持升版、回滚与不可写路径只读降级，并在变更后向关联模块广播 `config_hash` 失效信号。
 - `dehum_feat_audit`: SHA-256 哈希链式特征血缘与断连兜底审计账本，支持 `fsync` + `os.replace` 原子导出与整链防篡改核验。
 - `cable_drift_probe`: PSI / KS 分布漂移与兜底覆盖率评估探针，对空正样本集、空预测切片与全负分桶输出结构化边界状态码。
+- `cable_recovery_guard`: 雷暴期断连续算守卫，按每股索状态机（`ONLINE -> OUTAGE -> RECONNECT_PENDING`）执行重连连续确认告警闭锁、系统裁定兜底边界（有界等待 -> 迎风邻跨插值 -> 桥塔基线）、单索股坏数据隔离、掉电检查点续算（逐帧一致、不重发、不错位）与可核对监测特征单（SHA-256 行哈希链 + 特征单摘要核验）。
 
 ## 快速运行
 
@@ -27,6 +28,10 @@ PYTHONPATH=src python3 -m unittest discover -s tests -p "test_*.py" -v
 PYTHONPATH=src python3 -m bridge_dehum_feats.cli demo
 PYTHONPATH=src python3 -m bridge_dehum_feats.cli degraded
 
+# 运行雷暴断连 + 掉电续算一致性演示，并导出/核验监测特征单
+PYTHONPATH=src python3 -m bridge_dehum_feats.cli recovery-demo --output /tmp/sheet.json
+PYTHONPATH=src python3 -m bridge_dehum_feats.cli sheet-verify --input /tmp/sheet.json
+
 # 启动 HTTP JSON 服务（默认监听 127.0.0.1:21717）
 PYTHONPATH=src python3 -m bridge_dehum_feats.server --host 127.0.0.1 --port 21717
 ```
@@ -35,6 +40,8 @@ PYTHONPATH=src python3 -m bridge_dehum_feats.server --host 127.0.0.1 --port 2171
 
 - `demo`: 加载正常主缆除湿帧，完成守卫清洗、v1/v2 桥接、Welford 标准化、批打包与审计落链。
 - `degraded`: 加载露点仪断连与脏数据遥测帧，展示邻跨插值、桥塔基线兜底、OOD 识别及空分桶漂移诊断。
+- `recovery-demo`: 加载雷暴断连遥测流，演示重连跃变闭锁、兜底边界裁定、单索股隔离与掉电续算逐帧一致性核验，输出可核对监测特征单。
+- `sheet-verify --input <path>`: 核验导出的监测特征单（行哈希链、重发/错位/篡改检测）。
 - `transform --input <path>`: 对指定 JSON 帧文件执行端到端特征装配。
 - `contract list|upgrade|rollback`: 查询、升版或回滚 SQLite WAL 中的除湿特征契约并广播缓存失效。
 - `drift --baseline <path> --live <path>`: 对比基线与实时特征帧，计算 PSI、KS 与兜底占比。
@@ -49,3 +56,4 @@ PYTHONPATH=src python3 -m bridge_dehum_feats.server --host 127.0.0.1 --port 2171
 - `POST /api/bridge/features/assemble`: 接收混合 v1/v2 主缆遥测帧数组，返回标准化、带溯源与批掩码特征帧。
 - `GET /api/bridge/audit`: 获取最新 SHA-256 血缘审计条目与链完整性核验结果。
 - `POST /api/bridge/drift`: 对提交的基线/实时帧执行 PSI/KS 漂移与降级覆盖率评估。
+- `POST /api/bridge/recovery/report`: 对提交的遥测流执行掉电续算一致性核验（检查点恢复 vs 单趟基线），返回恢复报告与可核对监测特征单。

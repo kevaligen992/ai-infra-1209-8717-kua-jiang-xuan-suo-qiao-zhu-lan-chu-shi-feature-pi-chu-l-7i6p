@@ -1,0 +1,26 @@
+{
+  "policy_id": "cable-recovery-guard-v1",
+  "windward_spans": [
+    "MC-NORTH-S01",
+    "MC-NORTH-M01",
+    "MC-NORTH-M02",
+    "MC-SOUTH-M02"
+  ],
+  "continuity_policy": {
+    "confirm_frames": 3,
+    "stability_tolerance_c": 0.8,
+    "reconnect_jump_c": 2.5,
+    "max_reorder": 8,
+    "quarantine_bad_threshold": 3
+  },
+  "boundary_policy": {
+    "base_grace_sec": 120.0,
+    "min_grace_sec": 15.0,
+    "max_grace_sec": 300.0,
+    "condensation_margin_c": 3.0,
+    "windward_grace_factor": 0.5,
+    "leeward_grace_factor": 0.75,
+    "alarm_margin_c": 2.0,
+    "bridge_alarm_quorum": 2
+  }
+}

@@ -11,6 +11,7 @@ from urllib.parse import urlparse
 
 from .bridge_contract_vault.contracts import ContractNotFoundError, OptimisticLockConflictError
 from .bridge_wal_db import WalStorageReadOnlyError
+from .cable_recovery_guard.contracts import RecoveryGuardError
 from .cable_stream_guard.contracts import TelemetryTimestampError
 from .dewpoint_schema_bridge.contracts import SchemaBridgeError, SchemaDagCycleError
 from .feature_router import BridgeFeatureRouter
@@ -24,6 +25,7 @@ API_ROUTES: list[dict[str, str]] = [
     {"method": "POST", "path": "/api/bridge/features/assemble", "summary": "Assemble guarded, bridged, fallback-muxed feature frames"},
     {"method": "GET", "path": "/api/bridge/audit", "summary": "Inspect SHA-256 hash-chain audit entries and integrity"},
     {"method": "POST", "path": "/api/bridge/drift", "summary": "Evaluate PSI/KS drift and outage fallback coverage"},
+    {"method": "POST", "path": "/api/bridge/recovery/report", "summary": "Run power-cycle recovery consistency check and return verifiable monitoring feature sheet"},
 ]
 
 
@@ -121,6 +123,20 @@ class BridgeHttpApplication:
                 result = self.router.evaluate_drift_from_payloads(base_payload, live_payload)
                 return HTTPStatus.OK.value, result
             except (TelemetryTimestampError, SchemaBridgeError, ValueError) as exc:
+                return HTTPStatus.BAD_REQUEST.value, {"error": type(exc).__name__, "message": str(exc)}
+
+        if method == "POST" and path == "/api/bridge/recovery/report":
+            try:
+                frames = payload.get("frames", [])
+                checkpoint_index = payload.get("checkpoint_index")
+                season = str(payload.get("season_bucket", "SUMMER_PLUM"))
+                result = self.router.run_recovery_check(
+                    frames=frames,
+                    checkpoint_index=int(checkpoint_index) if checkpoint_index is not None else None,
+                    season_bucket=season,
+                )
+                return HTTPStatus.OK.value, result
+            except (RecoveryGuardError, TelemetryTimestampError, ValueError, KeyError) as exc:
                 return HTTPStatus.BAD_REQUEST.value, {"error": type(exc).__name__, "message": str(exc)}
 
         return HTTPStatus.NOT_FOUND.value, {"error": "NotFound", "message": f"No route for {method} {path}"}

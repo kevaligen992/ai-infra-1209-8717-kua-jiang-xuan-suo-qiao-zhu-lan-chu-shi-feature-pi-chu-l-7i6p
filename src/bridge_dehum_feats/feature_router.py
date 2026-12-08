@@ -3,17 +3,26 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
-from typing import Any
+import time
+import tracemalloc
+from typing import Any, Callable
 
 from .airflow_welford_stat.service import AirflowWelfordService
 from .bridge_contract_vault.service import BridgeContractVaultService
 from .bridge_wal_db import BridgeWalDatabase
 from .cable_drift_probe.service import CableDriftProbeService
+from .cable_recovery_guard.contracts import (
+    BoundaryPolicy,
+    ContinuityPolicy,
+    RecoveryReport,
+    StrandTopology,
+)
+from .cable_recovery_guard.service import CableRecoveryGuardService
 from .cable_stream_guard.contracts import StreamGuardPolicy
 from .cable_stream_guard.service import CableStreamGuardService
 from .dehum_feat_audit.service import DehumFeatAuditService
 from .dewpoint_schema_bridge.service import DewpointSchemaBridgeService
-from .hygro_outage_mux.service import HygroOutageMuxService
+from .hygro_outage_mux.service import HygroOutageMuxService, load_span_baselines_config
 from .pylon_batch_packer.contracts import SpanSequenceInput
 from .pylon_batch_packer.service import PylonBatchPackerService
 
@@ -70,6 +79,171 @@ class BridgeFeatureRouter:
             audit_ledger=self.audit_ledger,
         )
         self.drift_probe = CableDriftProbeService()
+
+        self._continuity_policy, self._boundary_policy, self._windward_spans = (
+            self._load_recovery_policy()
+        )
+
+    def _load_recovery_policy(self) -> tuple[ContinuityPolicy, BoundaryPolicy, set[str]]:
+        policy_path = self.config_dir / "cable_recovery_policy.json"
+        if policy_path.is_file():
+            data = json.loads(policy_path.read_text(encoding="utf-8"))
+            return (
+                ContinuityPolicy.from_dict(data.get("continuity_policy", {})),
+                BoundaryPolicy.from_dict(data.get("boundary_policy", {})),
+                {str(s) for s in data.get("windward_spans", [])},
+            )
+        return ContinuityPolicy(), BoundaryPolicy(), set()
+
+    def new_recovery_guard(self, season_bucket: str = "SUMMER_PLUM") -> CableRecoveryGuardService:
+        """Build a fresh deterministic stream guard bound to the active contract config_hash."""
+        topo_raw, baselines = load_span_baselines_config(self.config_dir / "cable_span_baselines.json")
+        topology = {
+            span_id: StrandTopology(
+                span_id=span_id,
+                cable=node.cable,
+                tower=node.tower,
+                station_m=node.station_m,
+                peers=node.peers,
+                windward=span_id in self._windward_spans,
+            )
+            for span_id, node in topo_raw.items()
+        }
+        active = self.contract_vault.get_active_contract()
+        return CableRecoveryGuardService(
+            topology=topology,
+            tower_baselines=baselines,
+            season_bucket=season_bucket,
+            continuity_policy=self._continuity_policy,
+            boundary_policy=self._boundary_policy,
+            config_hash=active.config_hash,
+        )
+
+    @staticmethod
+    def _measure_stream(run: Callable[[], Any]) -> tuple[Any, float, int]:
+        tracemalloc.start()
+        started = time.perf_counter()
+        try:
+            result = run()
+            _, peak = tracemalloc.get_traced_memory()
+        finally:
+            tracemalloc.stop()
+        elapsed = time.perf_counter() - started
+        return result, elapsed, peak
+
+    def run_recovery_check(
+        self,
+        frames: list[dict[str, Any]],
+        checkpoint_index: int | None = None,
+        season_bucket: str = "SUMMER_PLUM",
+    ) -> dict[str, Any]:
+        """Prove power-cycle recovery is frame-exact against the uninterrupted single-pass baseline.
+
+        The baseline ingests the full stream in one pass. The crash path ingests up to the
+        checkpoint, freezes (simulated acquisition-box power loss), restores from the checkpoint,
+        and replays the full stream: pre-crash frames are suppressed as duplicates (no resend),
+        per-strand seq cursors keep emission order (no misalignment), and only the tail is fully
+        recomputed so recovery stays within the single-pass time/memory budget.
+        """
+        if not frames:
+            raise ValueError("recovery check requires a non-empty frame stream")
+        split = checkpoint_index if checkpoint_index is not None else max(1, int(len(frames) * 0.6))
+        split = max(1, min(split, len(frames) - 1))
+
+        baseline_guard = self.new_recovery_guard(season_bucket)
+        _, baseline_elapsed, baseline_peak = self._measure_stream(
+            lambda: baseline_guard.ingest_stream(frames)
+        )
+        baseline_sheet = baseline_guard.build_sheet()
+
+        crash_guard = self.new_recovery_guard(season_bucket)
+        for frame in frames[:split]:
+            crash_guard.ingest(frame)
+        checkpoint = crash_guard.take_checkpoint()
+        pre_crash_rows = crash_guard.rows
+
+        recovered_guard = self.new_recovery_guard(season_bucket)
+
+        def _recover() -> list[dict[str, Any]]:
+            recovered_guard.restore_checkpoint(checkpoint)
+            return recovered_guard.ingest_stream(frames)
+
+        _, recovery_elapsed, recovery_peak = self._measure_stream(_recover)
+        recovered_sheet = recovered_guard.build_sheet(prior_rows=pre_crash_rows)
+
+        rows_match = recovered_sheet["rows"] == baseline_sheet["rows"]
+        digest_match = (
+            recovered_sheet["footer"]["sheet_digest"] == baseline_sheet["footer"]["sheet_digest"]
+        )
+        frame_exact = rows_match and digest_match
+        mismatch_detail = ""
+        if not rows_match:
+            for idx, (got, want) in enumerate(
+                zip(recovered_sheet["rows"], baseline_sheet["rows"]), start=1
+            ):
+                if got != want:
+                    mismatch_detail = f"first divergent row_seq={idx}: {got} != {want}"
+                    break
+            else:
+                mismatch_detail = (
+                    f"row count differs: recovered={len(recovered_sheet['rows'])} "
+                    f"baseline={len(baseline_sheet['rows'])}"
+                )
+        elif not digest_match:
+            mismatch_detail = "row content identical but sheet_digest mismatch (summary/footer)"
+
+        counters = recovered_guard.counters
+        report = RecoveryReport(
+            checkpoint_seq=checkpoint.checkpoint_seq,
+            replayed_frames=len(frames),
+            duplicates_suppressed=counters["duplicates_suppressed"],
+            tail_frames_processed=counters["frames_processed"] - checkpoint.counters["frames_processed"],
+            rows_emitted=len(recovered_guard.rows),
+            data_gaps=counters["data_gaps"],
+            frame_exact_match=frame_exact,
+            mismatch_detail=mismatch_detail,
+            recovery_elapsed_sec=recovery_elapsed,
+            baseline_elapsed_sec=baseline_elapsed,
+            recovery_peak_memory_bytes=recovery_peak,
+            baseline_peak_memory_bytes=baseline_peak,
+            within_time_baseline=recovery_elapsed <= baseline_elapsed,
+            within_memory_baseline=recovery_peak <= baseline_peak,
+        )
+        verification = CableRecoveryGuardService.verify_sheet(recovered_sheet)
+        return {
+            "recovery_report": report.to_dict(),
+            "checkpoint": checkpoint.to_dict(),
+            "sheet_verification": verification.to_dict(),
+            "baseline_sheet_digest": baseline_sheet["footer"]["sheet_digest"],
+            "monitoring_sheet": recovered_sheet,
+        }
+
+    def run_recovery_demo(self) -> dict[str, Any]:
+        sample_path = self.sample_dir / "thunderstorm_reconnect_frames.json"
+        payload = json.loads(sample_path.read_text(encoding="utf-8"))
+        result = self.run_recovery_check(
+            frames=payload["frames"],
+            season_bucket=str(payload.get("season_bucket", "SUMMER_PLUM")),
+        )
+        self.audit_ledger.append_event(
+            event_type="RECOVERY_CHECK_COMPLETED",
+            span_id="BRIDGE-GLOBAL",
+            fallback_tier="RECOVERY_GUARD",
+            details={
+                "stream_id": payload.get("stream_id", ""),
+                "frame_exact_match": result["recovery_report"]["frame_exact_match"],
+                "duplicates_suppressed": result["recovery_report"]["duplicates_suppressed"],
+                "within_time_baseline": result["recovery_report"]["within_time_baseline"],
+                "within_memory_baseline": result["recovery_report"]["within_memory_baseline"],
+                "sheet_digest": result["monitoring_sheet"]["footer"]["sheet_digest"],
+            },
+        )
+        return {
+            "mode": "recovery_demo",
+            "stream_id": payload.get("stream_id", ""),
+            "scenario": payload.get("scenario", ""),
+            **result,
+        }
 
     def health_status(self) -> dict[str, Any]:
         active = self.contract_vault.get_active_contract()

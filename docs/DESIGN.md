@@ -19,6 +19,7 @@ feature_router (端到端装配编排 / CLI / HTTP 服务入口)
  ├── airflow_welford_stat    (单遍 Welford 在线标准化与零方差保护)
  ├── pylon_batch_packer      (动态填充掩码与 batch=1 / batch=N 不变性)
  ├── cable_drift_probe       (PSI/KS 漂移与空分桶边界诊断)
+ ├── cable_recovery_guard    (断连续算守卫：重连确认、兜底边界裁定、掉电检查点、特征单)
  └── bridge_contract_vault   (SQLite WAL 乐观锁契约库与只读降级)
        ├── dewpoint_schema_bridge  (v1/v2 热力学桥接与 DAG 环路检查)
        ├── hygro_outage_mux        (三级露点断连兜底与 OOD 越界检测)
@@ -52,3 +53,15 @@ feature_router (端到端装配编排 / CLI / HTTP 服务入口)
 ## 5. 可观测性、审计与漂移评估
 
 `dehum_feat_audit` 为每次特征装配、契约切换与缓存失效生成不可抵赖的 SHA-256 哈希链条目，支持整链核验及基于临时文件、`os.fsync` 与 `os.replace` 的原子 JSON 导出。`cable_drift_probe` 则通过拉普拉斯平滑 PSI（$\epsilon = 10^{-6}$）与两样本 KS 统计量持续评估线上露点裕度与风量分布漂移，在空样本、空正例或全负分桶下输出显式诊断状态码，为养护调度提供可靠依据。
+
+## 6. 雷暴期断连续算守卫（cable_recovery_guard）
+
+针对主缆露点探头在雷暴期频繁断连与桥塔采集箱掉电场景，`cable_recovery_guard` 以纯确定性流式状态机提供五类保证：
+
+1. **先确认连续再预警**：每股索维护 `ONLINE/OUTAGE/RECONNECT_PENDING/ISOLATED` 相位机。重连后首帧跃变（$|\Delta T_{\text{margin}}| > $ `reconnect_jump_c`）仅标记溯源，索股须连续 `confirm_frames` 帧稳定（相邻差 $\le$ `stability_tolerance_c`）才恢复告警资格；未确认期间越限帧输出 `SUPPRESSED/PENDING_CONFIRMATION`，全桥锈蚀告警要求 `bridge_alarm_quorum` 个已确认索股同时越限，彻底阻断跃变引发的误警扩散。
+2. **系统裁定兜底边界**：断连后由裁定器计算有界宽限窗 $g$（凝露风险与迎风因子收缩、上下界钳制），窗内 `HOLD_LAST_AND_WAIT` 保持最后健康值，窗外优先迎风邻跨倒数距离加权插值（避免桥塔均线抹平迎风索凝露），无健康邻跨方回退桥塔季节基线；$g$ 恒有上界，系统不死等探头、不耽误除湿。
+3. **掉电续算逐帧一致**：检查点持久化每股索 `(span_id, seq)` 游标、相位、乱序缓冲与四通道 Welford 原始累加状态；重启恢复后重放遥测流，已处理帧按游标 O(1) 抑制（不重发），每股索发射序号严格单调（不错位），仅尾部帧全量重算，续算耗时与峰值内存均不超过原单趟基线，恢复报告输出三项硬判定。
+4. **单索股坏数据隔离**：非有限/越量程载荷按股计数，达到 `quarantine_bad_threshold` 即将该股隔离（`ISOLATED`），隔离帧不进入 Welford 统计与特征单，其他索股逐位不受影响；该股恢复健康帧后必须重新走重连确认窗口。
+5. **可核对监测特征单**：每行携带 `row_hash = sha256(prev|canonical(row))` 哈希链，表尾 `sheet_digest` 覆盖表头、索股汇总与计数；核验器检测篡改、重发（重复 `frame_seq`）与错位（序号回退），并输出首个断点位置，支撑养护交接的可核对交付。
+
+策略参数（确认帧数、稳定容差、宽限窗、迎风索清单、告警 quorum）集中于 `configs/cable_recovery_policy.json`，演示遥测流见 `sample_data/thunderstorm_reconnect_frames.json`。
